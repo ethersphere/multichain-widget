@@ -1,22 +1,35 @@
-import { GetQuoteParameters, RelayClient, Execute } from '@relayprotocol/relay-sdk'
+import { GetQuoteParameters, Quote, QuoteBody } from '@relayprotocol/relay-sdk'
 import { Objects, System } from 'cafe-utility'
 
 const MAX_RETRIES = 10
 
-export async function getRelayQuoteWithRetries(
-    relayClient: RelayClient,
-    quoteConfiguration: GetQuoteParameters & { topupGas?: boolean; topupGasAmount?: string }
-) {
-    // translate SDK param names → raw API param names, so we won't get any error with params
+// v3 error codes worth retrying: the route may appear on the next attempt
+const RETRYABLE_ERROR_CODES = ['NO_INTERNAL_SWAP_ROUTES_FOUND']
 
-    const body = {
-        user: quoteConfiguration.user,
+class RelayQuoteError extends Error {
+    constructor(
+        message: string,
+        public readonly errorCode: string | undefined,
+        public readonly requestId: string | undefined
+    ) {
+        super(message)
+    }
+}
+
+export async function getRelayQuoteWithRetries(
+    relayApiUrl: string,
+    quoteConfiguration: GetQuoteParameters & Pick<QuoteBody, 'topupGas' | 'topupGasAmount'>
+): Promise<Quote | null> {
+    // translate SDK param names → raw API param names
+    // /quote/v3 rejects unknown fields, typing the body as QuoteBody keeps it in line with the API schema
+    const body: QuoteBody = {
+        user: quoteConfiguration.user!,
         recipient: quoteConfiguration.recipient,
         originChainId: quoteConfiguration.chainId,
         destinationChainId: quoteConfiguration.toChainId,
         originCurrency: quoteConfiguration.currency,
         destinationCurrency: quoteConfiguration.toCurrency,
-        amount: quoteConfiguration.amount,
+        amount: quoteConfiguration.amount!,
         tradeType: quoteConfiguration.tradeType,
         topupGas: quoteConfiguration.topupGas,
         topupGasAmount: quoteConfiguration.topupGasAmount,
@@ -26,23 +39,31 @@ export async function getRelayQuoteWithRetries(
 
     for (let attempts = 0; attempts < MAX_RETRIES; attempts++) {
         try {
-            const response = await fetch('https://api.relay.link/quote/v2', {
+            // relayApiUrl points to a proxy which attaches the API key, the key never reaches the browser
+            const response = await fetch(`${relayApiUrl}/quote/v3`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify(body),
-                signal: AbortSignal.timeout(30_3000) // 30 seconds timeout
+                signal: AbortSignal.timeout(30_000)
             })
             if (!response.ok) {
-                const errBody = await response.json().catch(() => ({}))
-                throw new Error(errBody?.message || `Quote request failed: ${response.status} ${response.statusText}`)
+                const errorBody = await response.json().catch(() => ({}))
+                throw new RelayQuoteError(
+                    errorBody?.message || `Quote request failed: ${response.status} ${response.statusText}`,
+                    errorBody?.errorCode,
+                    errorBody?.requestId
+                )
             }
-            const quote = (await response.json()) as Execute
-
-            return quote
+            return (await response.json()) as Quote
         } catch (error: unknown) {
-            if (!Objects.errorMatches(error, 'no routes found')) {
+            const retryable =
+                (error instanceof RelayQuoteError &&
+                    error.errorCode !== undefined &&
+                    RETRYABLE_ERROR_CODES.includes(error.errorCode)) ||
+                Objects.errorMatches(error, 'no routes found')
+            if (!retryable) {
                 throw error
             }
             await System.sleepMillis(500)

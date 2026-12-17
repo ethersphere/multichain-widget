@@ -20,9 +20,10 @@ interface Props {
     destination: string
     dai: number
     bzz: number
+    relayApiUrl: string
 }
 
-export function Router({ theme, mode, hooks, library, intent, destination, dai, bzz }: Props) {
+export function Router({ theme, mode, hooks, library, intent, destination, dai, bzz, relayApiUrl }: Props) {
     const sessionKey = Types.asHexString(localStorage.getItem(LOCAL_STORAGE_KEY) || Strings.randomHex(64))
     if (localStorage.getItem(LOCAL_STORAGE_KEY) !== sessionKey) {
         localStorage.setItem(LOCAL_STORAGE_KEY, sessionKey)
@@ -80,6 +81,7 @@ export function Router({ theme, mode, hooks, library, intent, destination, dai, 
             initialChainId={initialChainId}
             library={library}
             bzzUsdPrice={bzzUsdPrice}
+            relayApiUrl={relayApiUrl}
         />
     ) : null
 }

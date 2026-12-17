@@ -1,12 +1,10 @@
 import { darkTheme, RainbowKitProvider } from '@rainbow-me/rainbowkit'
 import '@rainbow-me/rainbowkit/styles.css'
-import { convertViemChainToRelayChain, createClient, MAINNET_RELAY_API } from '@relayprotocol/relay-sdk'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MultichainLibrary, MultichainLibrarySettings } from '@upcoming/multichain-library'
 import { Objects } from 'cafe-utility'
-import { mainnet } from 'viem/chains'
 import { WagmiProvider } from 'wagmi'
-import { config } from './Config'
+import { config, DEFAULT_RELAY_API_URL, resolveRelayApiUrl } from './Config'
 import { Intent } from './Intent'
 import { getDefaultHooks, MultichainHooks } from './MultichainHooks'
 import { MultichainMode } from './MultichainMode'
@@ -25,14 +23,14 @@ interface Props {
     destination?: string
     dai?: number
     bzz?: number
+    /**
+     * Base URL of the Relay API proxy which attaches the Relay API key (absolute, or relative to the page origin).
+     * Never point this to a URL containing an API key: everything here is visible in the browser.
+     */
+    relayApiUrl?: string
 }
 
-createClient({
-    baseApiUrl: MAINNET_RELAY_API,
-    chains: [convertViemChainToRelayChain(mainnet)]
-})
-
-export function MultichainWidget({ theme, hooks, settings, intent, destination, dai, bzz }: Props) {
+export function MultichainWidget({ theme, hooks, settings, intent, destination, dai, bzz, relayApiUrl }: Props) {
     const mergedTheme = Objects.deepMerge2(getDefaultMultichainTheme(), theme || {})
     const mergedHooks = Objects.deepMerge2(getDefaultHooks(), hooks || {})
     const library = new MultichainLibrary(settings)
@@ -53,6 +51,7 @@ export function MultichainWidget({ theme, hooks, settings, intent, destination, 
     const resolvedDai = dai ? dai : queryParamDai ? Number(queryParamDai) : 0.5
     const resolvedBzz = bzz ? bzz : queryParamBzz ? Number(queryParamBzz) : 10
     const resolvedMode: MultichainMode = queryParamMode === 'batch' ? 'batch' : 'funding'
+    const resolvedRelayApiUrl = resolveRelayApiUrl(relayApiUrl || DEFAULT_RELAY_API_URL)
 
     return (
         <WagmiProvider config={config}>
@@ -67,6 +66,7 @@ export function MultichainWidget({ theme, hooks, settings, intent, destination, 
                         destination={resolvedDestination}
                         dai={resolvedDai}
                         bzz={resolvedBzz}
+                        relayApiUrl={resolvedRelayApiUrl}
                     />
                 </RainbowKitProvider>
             </QueryClientProvider>

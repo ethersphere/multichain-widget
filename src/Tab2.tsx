@@ -1,8 +1,8 @@
 import { useRelayChains, useTokenList } from '@relayprotocol/relay-kit-hooks'
-import { createClient, Execute } from '@relayprotocol/relay-sdk'
+import { createClient, Quote } from '@relayprotocol/relay-sdk'
 import { MultichainLibrary, xBZZ, xDAI } from '@upcoming/multichain-library'
 import { Cache, Dates, FixedPointNumber, Numbers, Objects, Solver, System, Types } from 'cafe-utility'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useChains, useSendTransaction, useSwitchChain, useWalletClient } from 'wagmi'
 import { getBalance } from 'wagmi/actions'
 import { CreateBatchProgressTracker } from './components/CreateBatchProgressTracker'
@@ -35,6 +35,7 @@ interface Props {
     initialChainId: number
     library: MultichainLibrary
     bzzUsdPrice: number
+    relayApiUrl: string
 }
 
 interface Balance {
@@ -43,7 +44,17 @@ interface Balance {
     value: bigint
 }
 
-export function Tab2({ theme, mode, hooks, setTab, swapData, initialChainId, library, bzzUsdPrice }: Props) {
+export function Tab2({
+    theme,
+    mode,
+    hooks,
+    setTab,
+    swapData,
+    initialChainId,
+    library,
+    bzzUsdPrice,
+    relayApiUrl
+}: Props) {
     // states for user input
     const [sourceChain, setSourceChain] = useState<number>(initialChainId)
     const [sourceToken, setSourceToken] = useState<string>(library.constants.nullAddress)
@@ -54,7 +65,7 @@ export function Tab2({ theme, mode, hooks, setTab, swapData, initialChainId, lib
 
     // quote state
     const [loadingRelayQuote, setLoadingRelayQuote] = useState<boolean>(true)
-    const [relayQuote, setRelayQuote] = useState<Execute | null>(null)
+    const [relayQuote, setRelayQuote] = useState<Quote | null>(null)
 
     // states for flow status
     const [status, setStatus] = useState<'pending' | 'in-progress' | 'completed' | 'failed'>('pending')
@@ -64,13 +75,16 @@ export function Tab2({ theme, mode, hooks, setTab, swapData, initialChainId, lib
     const [metadata, setMetadata] = useState<Record<string, string>>({})
 
     // relay and wagmi hooks
-    const relayClient = createClient({ chains: configuredRelayChains })
+    const relayClient = useMemo(
+        () => createClient({ baseApiUrl: relayApiUrl, chains: configuredRelayChains }),
+        [relayApiUrl]
+    )
     const walletClient = useWalletClient()
-    const { chains: relayChains } = useRelayChains()
+    const { chains: relayChains } = useRelayChains(relayApiUrl)
     const configuredChains = useChains()
     const chains =
         relayChains && configuredChains ? relayChains.filter(x => configuredChains.some(y => x.id === y.id)) : []
-    const { data: tokenList } = useTokenList('https://api.relay.link', { chainIds: [sourceChain] })
+    const { data: tokenList } = useTokenList(relayApiUrl, { chainIds: [sourceChain] })
     const { switchChainAsync } = useSwitchChain()
 
     // computed
@@ -171,13 +185,21 @@ export function Tab2({ theme, mode, hooks, setTab, swapData, initialChainId, lib
             const quote = await Cache.get(JSON.stringify(quoteConfiguration), Dates.minutes(1), async () => {
                 setRelayQuote(null)
                 setLoadingRelayQuote(true)
-                const quote = await getRelayQuoteWithRetries(relayClient, quoteConfiguration)
+                const quote = await getRelayQuoteWithRetries(relayApiUrl, quoteConfiguration)
                 return quote
             })
             setRelayQuote(quote)
             setLoadingRelayQuote(false)
         }, Dates.seconds(30))
-    }, [selectedTokenBalance, sourceChain, sourceToken, selectedTokenUsdPrice, setRelayQuote, setLoadingRelayQuote])
+    }, [
+        selectedTokenBalance,
+        sourceChain,
+        sourceToken,
+        selectedTokenUsdPrice,
+        setRelayQuote,
+        setLoadingRelayQuote,
+        relayApiUrl
+    ])
 
     function onBack() {
         setTab(1)

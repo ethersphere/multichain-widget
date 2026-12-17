@@ -1,4 +1,4 @@
-import { Execute, RelayClient } from '@relayprotocol/relay-sdk'
+import { Quote, RelayClient } from '@relayprotocol/relay-sdk'
 import { MultichainLibrary } from '@upcoming/multichain-library'
 import { FixedPointNumber, System } from 'cafe-utility'
 import { WalletClient } from 'viem'
@@ -13,7 +13,7 @@ interface Options {
     sendTransactionAsync: SendTransactionSignature
     relayClient: RelayClient
     walletClient: WalletClient
-    relayQuote: Execute
+    relayQuote: Quote
 }
 
 export function createMockedRelayStep(_options: Options) {

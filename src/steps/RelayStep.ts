@@ -1,4 +1,4 @@
-import { Execute, ProgressData, RelayClient } from '@relayprotocol/relay-sdk'
+import { Quote, ProgressData, RelayClient } from '@relayprotocol/relay-sdk'
 import { MultichainLibrary } from '@upcoming/multichain-library'
 import { FixedPointNumber } from 'cafe-utility'
 import { Dispatch, SetStateAction } from 'react'
@@ -15,7 +15,7 @@ interface Options {
     sendTransactionAsync: SendTransactionSignature
     relayClient: RelayClient
     walletClient: WalletClient
-    relayQuote: Execute
+    relayQuote: Quote
     totalDaiValue: FixedPointNumber
     setMetadata: Dispatch<SetStateAction<Record<string, string>>>
 }

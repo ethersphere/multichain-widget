@@ -1,4 +1,4 @@
-import { Execute, RelayClient } from '@relayprotocol/relay-sdk'
+import { Quote, RelayClient } from '@relayprotocol/relay-sdk'
 import { MultichainLibrary } from '@upcoming/multichain-library'
 import { FixedPointNumber, Solver } from 'cafe-utility'
 import { Dispatch, SetStateAction } from 'react'
@@ -41,7 +41,7 @@ interface FundingFlowOptions {
     sendTransactionAsync: SendTransactionSignature
     relayClient: RelayClient
     walletClient: WalletClient
-    relayQuote: Execute
+    relayQuote: Quote
     mocked: boolean
     setMetadata: Dispatch<SetStateAction<Record<string, string>>>
 }
@@ -81,7 +81,7 @@ interface CreateBatchFlowOptions {
     sendTransactionAsync: SendTransactionSignature
     relayClient: RelayClient
     walletClient: WalletClient
-    relayQuote: Execute
+    relayQuote: Quote
     batchAmount: string | bigint
     batchDepth: number
     mocked: boolean
